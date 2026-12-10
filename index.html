@@ -1,0 +1,2664 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A.P Manutenções — Gestão de Manutenção Interna</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter e JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fafafa;
+            color: #09090b;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Barra de rolagem sutil */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f4f4f5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d4d4d8;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a1a1aa;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-zinc-900 selection:text-white">
+
+    <!-- ========================================================= -->
+    <!-- TELA DE LOGIN ÚNICO COMPARTILHADO                         -->
+    <!-- ========================================================= -->
+    <div id="login-screen" class="fixed inset-0 z-50 bg-zinc-950 flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-white border border-zinc-200 rounded-2xl shadow-2xl overflow-hidden">
+            <div class="p-6 sm:p-8">
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="w-10 h-10 rounded-xl bg-zinc-950 text-white flex items-center justify-center shrink-0">
+                        <i data-lucide="wrench" class="w-5 h-5 text-red-500"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-extrabold tracking-tight text-zinc-950 leading-none">
+                            A.P <span class="text-red-600">Manutenções</span>
+                        </h1>
+                        <p class="text-[11px] font-medium text-zinc-500 mt-1">Acesso da Equipe do Estabelecimento</p>
+                    </div>
+                </div>
+
+                <form onsubmit="handleLogin(event)" class="space-y-4">
+                    <div>
+                        <label for="login-password" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">
+                            Senha de Acesso Único
+                        </label>
+                        <div class="relative">
+                            <input type="password" id="login-password" required placeholder="Digite a senha da equipe..."
+                                   class="w-full pl-3.5 pr-10 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors">
+                            <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 cursor-pointer" title="Mostrar/ocultar senha">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <p id="login-error" class="hidden text-xs font-semibold text-red-600 mt-1.5 flex items-center gap-1">
+                            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                            <span>Senha incorreta. Tente novamente.</span>
+                        </p>
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 px-4 text-sm font-bold text-white bg-zinc-950 hover:bg-zinc-800 rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>Entrar no Sistema</span>
+                    </button>
+                </form>
+
+                <div class="mt-5 pt-4 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-500">
+                    <span>Uso interno exclusivo</span>
+                    <span class="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Acesso Compartilhado
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- APLICATIVO PRINCIPAL (OCULTO ATÉ O LOGIN)                 -->
+    <!-- ========================================================= -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col">
+
+        <!-- TOP BAR / HEADER -->
+        <header class="bg-white border-b border-zinc-200 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+                <!-- Identidade Visual -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-zinc-950 text-white flex items-center justify-center shrink-0">
+                        <i data-lucide="wrench" class="w-5 h-5 text-red-500"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-zinc-950 leading-none">
+                            A.P <span class="text-red-600">Manutenções</span>
+                        </h1>
+                        <p class="text-[11px] font-medium text-zinc-500 mt-0.5 hidden sm:block">
+                            Controle de Solicitações, Consertos e Ocorrências
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Ações Rápidas -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div id="cloud-status-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-100 border border-zinc-200 text-[11px] font-semibold text-zinc-600">
+                        <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                        <span id="cloud-status-text">Conectando nuvem...</span>
+                    </div>
+                    <button onclick="openTicketModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-zinc-950 hover:bg-zinc-800 rounded-lg transition-colors shadow-xs cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Nova Solicitação</span>
+                    </button>
+                    <button onclick="logoutSystem()" title="Sair / Bloquear tela" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span class="hidden md:inline">Sair</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN CONTAINER -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+            <!-- KPIs / INDICADORES EM TEMPO REAL (5 CARDS OPERACIONAIS) -->
+            <section aria-label="Indicadores de Desempenho" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                <!-- Card 1: Total -->
+                <div class="bg-white border border-zinc-200 rounded-xl p-4 shadow-xs">
+                    <div class="flex items-center justify-between text-zinc-500 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Total de Chamados</span>
+                        <i data-lucide="clipboard-list" class="w-4 h-4 text-zinc-400"></i>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="kpi-total" class="font-mono text-2xl sm:text-3xl font-bold text-zinc-950">0</span>
+                        <span id="kpi-rate" class="text-xs font-medium text-zinc-500">0% concluídos</span>
+                    </div>
+                </div>
+
+                <!-- Card 2: Solicitações Pendentes / Andamento -->
+                <div class="bg-white border border-zinc-200 rounded-xl p-4 shadow-xs">
+                    <div class="flex items-center justify-between text-zinc-500 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Pendentes / Andam.</span>
+                        <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="kpi-open" class="font-mono text-2xl sm:text-3xl font-bold text-zinc-950">0</span>
+                        <span id="kpi-urgent" class="text-xs font-semibold text-red-600">0 urgentes</span>
+                    </div>
+                </div>
+
+                <!-- Card 3: Consertos Realizados -->
+                <div class="bg-white border border-zinc-200 rounded-xl p-4 shadow-xs">
+                    <div class="flex items-center justify-between text-zinc-500 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Consertos Feitos</span>
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="kpi-completed" class="font-mono text-2xl sm:text-3xl font-bold text-emerald-700">0</span>
+                        <span class="text-xs font-medium text-zinc-500">finalizados</span>
+                    </div>
+                </div>
+
+                <!-- Card 4: Não Realizados / Problemas -->
+                <div id="kpi-uncompleted-card" class="bg-white border border-zinc-200 rounded-xl p-4 shadow-xs transition-colors">
+                    <div class="flex items-center justify-between text-zinc-500 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Não Realizados</span>
+                        <i data-lucide="alert-octagon" class="w-4 h-4 text-red-600"></i>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="kpi-uncompleted" class="font-mono text-2xl sm:text-3xl font-bold text-red-600">0</span>
+                        <span id="kpi-uncompleted-sub" class="text-xs font-medium text-zinc-500">com problema</span>
+                    </div>
+                </div>
+
+                <!-- Card 5: Cadastros Ativos -->
+                <div class="bg-white border border-zinc-200 rounded-xl p-4 shadow-xs col-span-2 sm:col-span-1">
+                    <div class="flex items-center justify-between text-zinc-500 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Cadastros</span>
+                        <i data-lucide="folder-check" class="w-4 h-4 text-zinc-700"></i>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="kpi-registry" class="font-mono text-2xl sm:text-3xl font-bold text-zinc-950">0</span>
+                        <span id="kpi-registry-sub" class="text-xs font-medium text-zinc-500">itens ativos</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- NAVEGAÇÃO POR ABAS (4 ABAS SEPARADAS) -->
+            <div class="border-b border-zinc-200 flex items-center justify-between flex-wrap gap-4">
+                <nav class="flex space-x-4 sm:space-x-6 overflow-x-auto w-full sm:w-auto" aria-label="Abas de Gestão">
+                    <!-- Aba 1: Solicitações -->
+                    <button onclick="switchTab('requests')" id="tab-requests" class="pb-3 text-sm font-bold border-b-2 border-zinc-950 text-zinc-950 flex items-center gap-2 whitespace-nowrap cursor-pointer">
+                        <i data-lucide="inbox" class="w-4 h-4"></i>
+                        <span>Solicitações</span>
+                        <span id="badge-requests-count" class="font-mono text-xs px-2 py-0.5 rounded-full bg-zinc-950 text-white">0</span>
+                    </button>
+
+                    <!-- Aba 2: Consertos Realizados -->
+                    <button onclick="switchTab('repairs')" id="tab-repairs" class="pb-3 text-sm font-medium border-b-2 border-transparent text-zinc-500 hover:text-zinc-900 flex items-center gap-2 whitespace-nowrap cursor-pointer">
+                        <i data-lucide="wrench" class="w-4 h-4"></i>
+                        <span>Consertos Realizados</span>
+                        <span id="badge-repairs-count" class="font-mono text-xs px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-700">0</span>
+                    </button>
+
+                    <!-- Aba 3: Não Realizados / Problemas -->
+                    <button onclick="switchTab('uncompleted')" id="tab-uncompleted" class="pb-3 text-sm font-medium border-b-2 border-transparent text-zinc-500 hover:text-zinc-900 flex items-center gap-2 whitespace-nowrap cursor-pointer">
+                        <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                        <span>Não Realizados / Problemas</span>
+                        <span id="badge-uncompleted-count" class="font-mono text-xs px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-700">0</span>
+                    </button>
+
+                    <!-- Aba 4: Cadastros -->
+                    <button onclick="switchTab('registry')" id="tab-registry" class="pb-3 text-sm font-medium border-b-2 border-transparent text-zinc-500 hover:text-zinc-900 flex items-center gap-2 whitespace-nowrap cursor-pointer">
+                        <i data-lucide="settings-2" class="w-4 h-4"></i>
+                        <span>Cadastros</span>
+                        <span id="badge-registry-count" class="font-mono text-xs px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-700">0</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- ========================================================= -->
+            <!-- ABA 1: SOLICITAÇÕES (CHAMADOS ABERTOS E EM ANDAMENTO)     -->
+            <!-- ========================================================= -->
+            <div id="view-requests" class="space-y-4">
+                <!-- Barra de Busca e Filtros -->
+                <div class="bg-white border border-zinc-200 rounded-xl p-3.5 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    <div class="md:col-span-5 relative">
+                        <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="search-requests" oninput="renderRequests()" placeholder="Buscar aparelho, problema, solicitante ou ID..." class="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors">
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <select id="filter-req-status" onchange="renderRequests()" class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors font-medium">
+                            <option value="ALL">Status: Todos Abertos</option>
+                            <option value="Pendente">Pendente</option>
+                            <option value="Em Andamento">Em Andamento</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <select id="filter-req-priority" onchange="renderRequests()" class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors font-medium">
+                            <option value="ALL">Prioridade: Todas</option>
+                            <option value="Urgente">Urgente</option>
+                            <option value="Alta">Alta</option>
+                            <option value="Normal">Normal</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <select id="filter-req-sector" onchange="renderRequests()" class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors font-medium">
+                            <option value="ALL">Setor: Todos</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-1 flex justify-end">
+                        <button onclick="resetRequestFilters()" title="Limpar filtros" class="w-full md:w-auto px-3 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span class="md:hidden">Limpar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista de Solicitações Abertas -->
+                <div id="requests-list" class="grid grid-cols-1 gap-3"></div>
+
+                <!-- Estado Vazio -->
+                <div id="requests-empty" class="hidden bg-white border border-zinc-200 rounded-xl p-12 text-center">
+                    <div class="w-12 h-12 rounded-full bg-zinc-100 text-zinc-400 flex items-center justify-center mx-auto mb-3">
+                        <i data-lucide="inbox" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-sm font-bold text-zinc-900">Nenhuma solicitação pendente</h3>
+                    <p class="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">Não há chamados em aberto com os filtros selecionados. Clique em "Nova Solicitação" para registrar um pedido de manutenção.</p>
+                </div>
+            </div>
+
+            <!-- ========================================================= -->
+            <!-- ABA 2: CONSERTOS REALIZADOS (HISTÓRICO DE QUEM CONSERTOU) -->
+            <!-- ========================================================= -->
+            <div id="view-repairs" class="hidden space-y-4">
+                <!-- Barra de Busca e Filtros de Consertos -->
+                <div class="bg-white border border-zinc-200 rounded-xl p-3.5 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    <div class="md:col-span-6 relative">
+                        <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="search-repairs" oninput="renderRepairs()" placeholder="Buscar aparelho, quem consertou, quem solicitou ou serviço feito..." class="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors">
+                    </div>
+
+                    <div class="md:col-span-3">
+                        <select id="filter-rep-technician" onchange="renderRepairs()" class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors font-medium">
+                            <option value="ALL">Consertado por: Todos</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <select id="filter-rep-sector" onchange="renderRepairs()" class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors font-medium">
+                            <option value="ALL">Setor: Todos</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-1 flex justify-end">
+                        <button onclick="resetRepairFilters()" title="Limpar filtros" class="w-full md:w-auto px-3 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span class="md:hidden">Limpar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista de Consertos Realizados -->
+                <div id="repairs-list" class="grid grid-cols-1 gap-3"></div>
+
+                <!-- Estado Vazio -->
+                <div id="repairs-empty" class="hidden bg-white border border-zinc-200 rounded-xl p-12 text-center">
+                    <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+                        <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-sm font-bold text-zinc-900">Nenhum conserto finalizado encontrado</h3>
+                    <p class="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">Quando uma solicitação for concluída com o nome de quem executou o reparo, ela aparecerá registrada nesta aba.</p>
+                </div>
+            </div>
+
+            <!-- ========================================================= -->
+            <!-- ABA 3: NÃO REALIZADOS / PROBLEMAS                         -->
+            <!-- ========================================================= -->
+            <div id="view-uncompleted" class="hidden space-y-4">
+                <!-- Cabeçalho e Ação Avulsa -->
+                <div class="bg-white border border-zinc-200 rounded-xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-zinc-950 flex items-center gap-2">
+                            <i data-lucide="alert-octagon" class="w-4 h-4 text-red-600"></i>
+                            <span>Consertos Não Realizados & Relatos de Problemas</span>
+                        </h2>
+                        <p class="text-xs text-zinc-500 mt-0.5">Acompanhe manutenções impedidas (falta de peça, equipamento condenado, técnico externo) ou registre um problema avulso.</p>
+                    </div>
+                    <button onclick="openProblemModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors shadow-xs shrink-0 cursor-pointer">
+                        <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                        <span>+ Relatar Problema Avulso</span>
+                    </button>
+                </div>
+
+                <!-- Barra de Busca e Filtros -->
+                <div class="bg-white border border-zinc-200 rounded-xl p-3.5 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    <div class="md:col-span-6 relative">
+                        <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="search-uncompleted" oninput="renderUncompleted()" placeholder="Buscar aparelho, motivo, relato do problema ou responsável..." class="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors">
+                    </div>
+
+                    <div class="md:col-span-3">
+                        <select id="filter-unc-reason" onchange="renderUncompleted()" class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors font-medium">
+                            <option value="ALL">Motivo: Todos</option>
+                            <option value="Peça em falta / aguardando compra">Peça em falta / compra</option>
+                            <option value="Equipamento sem conserto / condenar">Equipamento sem conserto</option>
+                            <option value="Necessita técnico especializado externo">Técnico externo especializado</option>
+                            <option value="Problema de instalação elétrica/hidráulica">Instalação elétrica/hidráulica</option>
+                            <option value="Outro motivo / impedimento">Outro motivo</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <select id="filter-unc-sector" onchange="renderUncompleted()" class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white transition-colors font-medium">
+                            <option value="ALL">Setor: Todos</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-1 flex justify-end">
+                        <button onclick="resetUncompletedFilters()" title="Limpar filtros" class="w-full md:w-auto px-3 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span class="md:hidden">Limpar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista de Não Realizados / Problemas -->
+                <div id="uncompleted-list" class="grid grid-cols-1 gap-3"></div>
+
+                <!-- Estado Vazio -->
+                <div id="uncompleted-empty" class="hidden bg-white border border-zinc-200 rounded-xl p-12 text-center">
+                    <div class="w-12 h-12 rounded-full bg-zinc-100 text-zinc-400 flex items-center justify-center mx-auto mb-3">
+                        <i data-lucide="shield-check" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-sm font-bold text-zinc-900">Nenhum conserto impedido ou problema relatado</h3>
+                    <p class="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">Quando um reparo não puder ser feito ou você precisar registrar uma ocorrência técnica, ela ficará documentada aqui.</p>
+                </div>
+            </div>
+
+            <!-- ========================================================= -->
+            <!-- ABA 4: CADASTROS (SETORES, QUEM SOLICITA, QUEM CONSERTA)  -->
+            <!-- ========================================================= -->
+            <div id="view-registry" class="hidden space-y-4">
+                <div class="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-xs">
+                    <h2 class="text-base font-bold text-zinc-950">Menu de Cadastros</h2>
+                    <p class="text-xs text-zinc-500 mt-0.5">Cadastre os <strong>setores</strong> do estabelecimento, os nomes de <strong>quem solicita</strong> e os nomes de <strong>quem conserta</strong>. Todos os itens cadastrados aparecem automaticamente nos formulários e filtros.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <!-- PAINEL A: SETORES -->
+                    <section class="bg-white border border-zinc-200 rounded-xl shadow-xs flex flex-col overflow-hidden">
+                        <div class="p-4 bg-zinc-950 text-white flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="map-pin" class="w-4 h-4 text-red-500"></i>
+                                <h3 class="text-sm font-bold">Setores</h3>
+                            </div>
+                            <span id="count-sectors" class="text-xs font-mono font-bold px-2.5 py-0.5 bg-zinc-800 text-zinc-200 rounded-full">0</span>
+                        </div>
+
+                        <form onsubmit="addSectorRegistry(event)" class="p-4 bg-zinc-50 border-b border-zinc-200 space-y-2.5">
+                            <div>
+                                <label for="reg-sec-name" class="block text-[11px] font-bold uppercase tracking-wider text-zinc-600 mb-1">Nome do Setor *</label>
+                                <div class="flex gap-2">
+                                    <input type="text" id="reg-sec-name" required placeholder="Ex: Cozinha, Salão, Estoque..." class="flex-1 px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 transition-colors">
+                                    <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-zinc-950 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 shadow-xs">
+                                        <i data-lucide="plus" class="w-4 h-4"></i>
+                                        <span>Cadastrar</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-zinc-500">Áreas ou departamentos internos do estabelecimento.</p>
+                        </form>
+
+                        <div id="list-reg-sectors" class="p-3 divide-y divide-zinc-100 max-h-[420px] overflow-y-auto flex-1"></div>
+                    </section>
+
+                    <!-- PAINEL B: QUEM SOLICITA -->
+                    <section class="bg-white border border-zinc-200 rounded-xl shadow-xs flex flex-col overflow-hidden">
+                        <div class="p-4 bg-zinc-950 text-white flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="user-plus" class="w-4 h-4 text-red-500"></i>
+                                <h3 class="text-sm font-bold">Quem Solicita</h3>
+                            </div>
+                            <span id="count-requesters" class="text-xs font-mono font-bold px-2.5 py-0.5 bg-zinc-800 text-zinc-200 rounded-full">0</span>
+                        </div>
+
+                        <form onsubmit="addRequesterRegistry(event)" class="p-4 bg-zinc-50 border-b border-zinc-200 space-y-2.5">
+                            <div>
+                                <label for="reg-req-name" class="block text-[11px] font-bold uppercase tracking-wider text-zinc-600 mb-1">Nome do Solicitante / Setor *</label>
+                                <div class="flex gap-2">
+                                    <input type="text" id="reg-req-name" required placeholder="Ex: Ana (Gerente), Cozinha..." class="flex-1 px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950">
+                                    <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-zinc-950 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1.5">
+                                        <i data-lucide="plus" class="w-4 h-4"></i>
+                                        <span>Cadastrar</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-zinc-500">Pessoas da equipe ou setores autorizados a abrir solicitações.</p>
+                        </form>
+
+                        <div id="list-reg-requesters" class="p-3 divide-y divide-zinc-100 max-h-[420px] overflow-y-auto flex-1"></div>
+                    </section>
+
+                    <!-- PAINEL C: QUEM CONSERTA -->
+                    <section class="bg-white border border-zinc-200 rounded-xl shadow-xs flex flex-col overflow-hidden">
+                        <div class="p-4 bg-zinc-950 text-white flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="hard-hat" class="w-4 h-4 text-emerald-400"></i>
+                                <h3 class="text-sm font-bold">Quem Conserta</h3>
+                            </div>
+                            <span id="count-repairers" class="text-xs font-mono font-bold px-2.5 py-0.5 bg-zinc-800 text-zinc-200 rounded-full">0</span>
+                        </div>
+
+                        <form onsubmit="addRepairerRegistry(event)" class="p-4 bg-zinc-50 border-b border-zinc-200 space-y-2.5">
+                            <div>
+                                <label for="reg-rep-name" class="block text-[11px] font-bold uppercase tracking-wider text-zinc-600 mb-1">Nome do Técnico / Prestador *</label>
+                                <div class="flex gap-2">
+                                    <input type="text" id="reg-rep-name" required placeholder="Ex: João Silva, ClimaTec Ar..." class="flex-1 px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950">
+                                    <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1.5">
+                                        <i data-lucide="plus" class="w-4 h-4"></i>
+                                        <span>Cadastrar</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-zinc-500">Técnicos internos, manutenção predial ou empresas terceirizadas.</p>
+                        </form>
+
+                        <div id="list-reg-repairers" class="p-3 divide-y divide-zinc-100 max-h-[420px] overflow-y-auto flex-1"></div>
+                    </section>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="bg-white border-t border-zinc-200 py-4 mt-12">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
+                <p><strong class="text-zinc-900">A.P Manutenções</strong> • Sincronização em nuvem ativa.</p>
+                <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                    <button onclick="exportBackupJSON()" class="text-zinc-700 hover:text-zinc-950 font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Exportar Backup</span>
+                    </button>
+                    <span class="text-zinc-300">|</span>
+                    <button onclick="triggerImportBackup()" class="text-zinc-700 hover:text-zinc-950 font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <span>Importar Backup</span>
+                    </button>
+                    <input type="file" id="import-backup-input" accept=".json,application/json" onchange="handleImportBackupFile(event)" class="hidden">
+                    <span class="text-zinc-300">|</span>
+                    <button onclick="openPasswordModal()" class="text-zinc-600 hover:text-zinc-950 font-semibold hover:underline cursor-pointer">
+                        Alterar senha de acesso
+                    </button>
+                    <span class="text-zinc-300">|</span>
+                    <button onclick="clearAllRecords()" class="text-red-600 hover:underline font-medium cursor-pointer">
+                        Limpar todos os dados
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 1: NOVA SOLICITAÇÃO / EDITAR SOLICITAÇÃO            -->
+    <!-- ========================================================= -->
+    <div id="ticket-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white border border-zinc-200 rounded-2xl max-w-lg w-full shadow-xl overflow-hidden my-8">
+            <div class="px-6 py-4 bg-zinc-950 text-white flex items-center justify-between">
+                <h2 id="modal-ticket-title" class="text-base font-bold">Nova Solicitação de Manutenção</h2>
+                <button onclick="closeTicketModal()" class="text-zinc-400 hover:text-white transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="ticket-form" onsubmit="saveTicket(event)" class="p-6 space-y-4">
+                <input type="hidden" id="ticket-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Aparelho / Equipamento (Digitação Direta) -->
+                    <div>
+                        <label for="ticket-equipment" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Aparelho / Equipamento *</label>
+                        <input type="text" id="ticket-equipment" required placeholder="Ex: Freezer Vertical, Fogão, Pia..." class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                    </div>
+
+                    <!-- Setor (Puxando do Cadastro + Opção Avulsa) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="ticket-sector-select" class="block text-xs font-bold uppercase tracking-wider text-zinc-700">Setor *</label>
+                            <button type="button" onclick="goToRegistryFromModal('ticket-modal')" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">+ Cadastrar setor</button>
+                        </div>
+                        <select id="ticket-sector-select" onchange="handleTicketSectorChange()" class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                            <!-- Populado via JS -->
+                        </select>
+                        <input type="text" id="ticket-sector-custom" placeholder="Digite o nome do setor..." class="hidden mt-2 w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950">
+                    </div>
+                </div>
+
+                <!-- Solicitado por (Puxando do Cadastro + Opção Avulsa) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="ticket-requester-select" class="block text-xs font-bold uppercase tracking-wider text-zinc-700">Solicitado por *</label>
+                        <button type="button" onclick="goToRegistryFromModal('ticket-modal')" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">+ Cadastrar pessoa</button>
+                    </div>
+                    <select id="ticket-requester-select" onchange="handleRequesterSelectChange()" class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                        <!-- Populado via JS -->
+                    </select>
+                    <input type="text" id="ticket-requester-custom" placeholder="Digite o nome de quem solicitou..." class="hidden mt-2 w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="ticket-priority" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Prioridade *</label>
+                        <select id="ticket-priority" class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white font-medium">
+                            <option value="Normal">Normal</option>
+                            <option value="Alta">Alta</option>
+                            <option value="Urgente">Urgente</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ticket-openDate" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Data da Solicitação *</label>
+                        <input type="date" id="ticket-openDate" required class="w-full px-3 py-2.5 text-sm font-mono bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="ticket-description" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Descrição do Problema *</label>
+                    <textarea id="ticket-description" rows="3" required placeholder="Descreva o defeito apresentado pelo equipamento..." class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-zinc-200 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeTicketModal()" class="px-4 py-2 text-xs font-bold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-zinc-950 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer">Salvar Solicitação</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 1B: COMPARTILHAR NOVA OS NO WHATSAPP                -->
+    <!-- ========================================================= -->
+    <div id="whatsapp-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-zinc-200 rounded-2xl max-w-md w-full shadow-xl overflow-hidden">
+            <div class="px-6 py-4 bg-emerald-600 text-white flex items-center justify-between">
+                <h2 class="text-base font-bold flex items-center gap-2">
+                    <i data-lucide="message-circle" class="w-5 h-5"></i>
+                    <span>Compartilhar OS no WhatsApp</span>
+                </h2>
+                <button onclick="closeWhatsAppModal()" class="text-emerald-100 hover:text-white transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <p id="whatsapp-modal-subtitle" class="text-xs text-zinc-600 leading-relaxed">
+                    Nova solicitação cadastrada! Envie o resumo abaixo diretamente no WhatsApp do técnico ou do grupo da equipe:
+                </p>
+
+                <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3.5">
+                    <pre id="whatsapp-preview-text" class="text-xs font-mono text-zinc-800 whitespace-pre-wrap leading-relaxed"></pre>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center gap-2 pt-2">
+                    <a id="whatsapp-share-link" href="#" target="_blank" rel="noopener noreferrer" onclick="closeWhatsAppModal()"
+                       class="w-full sm:flex-1 py-2.5 px-4 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center justify-center gap-2 shadow-xs">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>Enviar no WhatsApp</span>
+                    </a>
+                    <button type="button" onclick="copyWhatsAppMessage()"
+                            class="w-full sm:w-auto py-2.5 px-4 text-xs font-bold text-zinc-800 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                        <span>Copiar</span>
+                    </button>
+                </div>
+
+                <div class="text-center">
+                    <button type="button" onclick="closeWhatsAppModal()" class="text-xs font-medium text-zinc-500 hover:text-zinc-800 cursor-pointer">
+                        Fechar sem compartilhar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 2: REGISTRAR CONSERTO (CONCLUIR OU EDITAR REPARO)   -->
+    <!-- ========================================================= -->
+    <div id="complete-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-zinc-200 rounded-2xl max-w-md w-full shadow-xl overflow-hidden">
+            <div class="px-6 py-4 bg-zinc-950 text-white flex items-center justify-between">
+                <h2 id="complete-modal-title" class="text-base font-bold flex items-center gap-2">
+                    <i data-lucide="wrench" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Registrar Conserto</span>
+                </h2>
+                <button onclick="closeCompleteModal()" class="text-zinc-400 hover:text-white transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="confirmCompleteTicket(event)" class="p-6 space-y-4">
+                <input type="hidden" id="complete-ticket-id">
+                <div id="complete-ticket-summary" class="p-3 bg-zinc-50 border border-zinc-200 rounded-lg text-xs text-zinc-700"></div>
+
+                <!-- Consertado por (Puxando do Cadastro + Opção Avulsa) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="complete-repairer-select" class="block text-xs font-bold uppercase tracking-wider text-zinc-700">Consertado por *</label>
+                        <button type="button" onclick="goToRegistryFromModal('complete-modal')" class="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer">+ Cadastrar técnico</button>
+                    </div>
+                    <select id="complete-repairer-select" onchange="handleRepairerSelectChange()" class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                        <!-- Populado via JS -->
+                    </select>
+                    <input type="text" id="complete-repairer-custom" placeholder="Digite o nome de quem consertou..." class="hidden mt-2 w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950">
+                </div>
+
+                <div>
+                    <label for="complete-date" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Data do Conserto *</label>
+                    <input type="date" id="complete-date" required class="w-full px-3 py-2.5 text-sm font-mono bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                </div>
+
+                <div>
+                    <label for="complete-notes" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">O que foi feito / Peças trocadas</label>
+                    <textarea id="complete-notes" rows="3" placeholder="Ex: Substituição do termostato, limpeza e teste de funcionamento..." class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-zinc-200 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeCompleteModal()" class="px-4 py-2 text-xs font-bold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer">Cancelar</button>
+                    <button type="submit" id="complete-submit-btn" class="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer">Salvar e Concluir</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 3: NÃO REALIZADO / RELATAR PROBLEMA                 -->
+    <!-- ========================================================= -->
+    <div id="problem-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white border border-zinc-200 rounded-2xl max-w-lg w-full shadow-xl overflow-hidden my-8">
+            <div class="px-6 py-4 bg-red-600 text-white flex items-center justify-between">
+                <h2 id="problem-modal-title" class="text-base font-bold flex items-center gap-2">
+                    <i data-lucide="alert-octagon" class="w-4 h-4"></i>
+                    <span>Registrar Conserto Não Realizado / Problema</span>
+                </h2>
+                <button onclick="closeProblemModal()" class="text-red-100 hover:text-white transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveProblemReport(event)" class="p-6 space-y-4">
+                <input type="hidden" id="problem-ticket-id">
+                <input type="hidden" id="problem-mode">
+
+                <!-- Resumo quando vinculado a uma solicitação existente -->
+                <div id="problem-linked-summary" class="hidden p-3 bg-zinc-50 border border-zinc-200 rounded-lg text-xs text-zinc-700"></div>
+
+                <!-- Campos de Aparelho, Setor e Prioridade (exibidos ao relatar problema avulso) -->
+                <div id="problem-standalone-fields" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="problem-equipment" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Aparelho / Local *</label>
+                            <input type="text" id="problem-equipment" required placeholder="Ex: Freezer Vertical, Encanamento..." class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label for="problem-sector-select" class="block text-xs font-bold uppercase tracking-wider text-zinc-700">Setor *</label>
+                                    <button type="button" onclick="goToRegistryFromModal('problem-modal')" class="text-[10px] font-semibold text-red-600 hover:underline cursor-pointer">+ Setor</button>
+                                </div>
+                                <select id="problem-sector-select" onchange="handleProblemSectorChange()" class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                                    <!-- Populado via JS -->
+                                </select>
+                                <input type="text" id="problem-sector-custom" placeholder="Digite o setor..." class="hidden mt-2 w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950">
+                            </div>
+                            <div>
+                                <label for="problem-priority" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Urgência *</label>
+                                <select id="problem-priority" class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white font-medium">
+                                    <option value="Normal">Normal</option>
+                                    <option value="Alta">Alta</option>
+                                    <option value="Urgente" selected>Urgente</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quem relatou / avaliou -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="problem-reporter-select" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Relatado / Avaliado por *</label>
+                        <select id="problem-reporter-select" onchange="handleProblemReporterChange()" class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                            <!-- Populado via JS -->
+                        </select>
+                        <input type="text" id="problem-reporter-custom" placeholder="Nome de quem relatou..." class="hidden mt-2 w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950">
+                    </div>
+
+                    <div>
+                        <label for="problem-date" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Data do Relato *</label>
+                        <input type="date" id="problem-date" required class="w-full px-3 py-2.5 text-sm font-mono bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                    </div>
+                </div>
+
+                <!-- Motivo Principal -->
+                <div>
+                    <label for="problem-reason" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Motivo do Impedimento / Categoria *</label>
+                    <select id="problem-reason" class="w-full px-3 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white font-medium">
+                        <option value="Peça em falta / aguardando compra">Peça em falta / aguardando compra</option>
+                        <option value="Equipamento sem conserto / condenar">Equipamento sem conserto / condenar</option>
+                        <option value="Necessita técnico especializado externo">Necessita técnico especializado externo</option>
+                        <option value="Problema de instalação elétrica/hidráulica">Problema de instalação elétrica/hidráulica</option>
+                        <option value="Outro motivo / impedimento">Outro motivo / impedimento</option>
+                    </select>
+                </div>
+
+                <!-- Relato Detalhado -->
+                <div>
+                    <label for="problem-details" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Relato do Problema / O que aconteceu *</label>
+                    <textarea id="problem-details" rows="3" required placeholder="Explique por que o conserto não foi possível, qual peça precisa ser comprada ou qual problema foi encontrado..." class="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-zinc-200 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeProblemModal()" class="px-4 py-2 text-xs font-bold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors cursor-pointer">Salvar Relato</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 4: ALTERAR SENHA ÚNICA COMPARTILHADA                -->
+    <!-- ========================================================= -->
+    <div id="password-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-zinc-200 rounded-2xl max-w-sm w-full shadow-xl overflow-hidden">
+            <div class="px-6 py-4 bg-zinc-950 text-white flex items-center justify-between">
+                <h2 class="text-base font-bold flex items-center gap-2">
+                    <i data-lucide="key-round" class="w-4 h-4 text-red-500"></i>
+                    <span>Senha Única de Acesso</span>
+                </h2>
+                <button onclick="closePasswordModal()" class="text-zinc-400 hover:text-white transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveNewPassword(event)" class="p-6 space-y-4">
+                <p class="text-xs text-zinc-600 leading-relaxed">
+                    Esta senha é compartilhada por todos os colaboradores que precisarem acessar o <strong>A.P Manutenções</strong> neste dispositivo.
+                </p>
+
+                <div>
+                    <label for="new-access-password" class="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">Nova Senha *</label>
+                    <input type="text" id="new-access-password" required minlength="4" placeholder="Mínimo 4 caracteres" class="w-full px-3 py-2 text-sm font-mono bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:border-zinc-950 focus:bg-white">
+                </div>
+
+                <div class="pt-3 border-t border-zinc-200 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closePasswordModal()" class="px-4 py-2 text-xs font-bold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-zinc-950 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer">Atualizar Senha</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 5: CONFIRMAÇÃO PERSONALIZADA (SEM ALERT/CONFIRM)    -->
+    <!-- ========================================================= -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-zinc-200 rounded-2xl max-w-sm w-full shadow-xl p-6 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 id="confirm-title" class="text-sm font-bold text-zinc-950">Confirmar ação</h3>
+                    <p id="confirm-message" class="text-xs text-zinc-600 mt-1">Tem certeza que deseja continuar?</p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-3.5 py-2 text-xs font-bold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded-lg cursor-pointer">Cancelar</button>
+                <button id="confirm-yes-btn" class="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg cursor-pointer">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST FEEDBACK -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-zinc-950 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs font-semibold border border-zinc-800">
+            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-msg">Ação realizada com sucesso.</span>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- LÓGICA JAVASCRIPT                                         -->
+    <!-- ========================================================= -->
+    <script>
+        // ==========================================
+        // 0. CONFIGURAÇÃO SUPABASE (NUVEM)
+        // ==========================================
+        const SUPABASE_URL = 'https://manjvqxrbixwuqxurjdi.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_7z6c_9G9uDY3f5VYz_UFsA_Z4z3G8OZ';
+        const SUPABASE_TABLE = 'ap_manutencoes_state';
+        const SUPABASE_ROW_ID = 'main_store';
+
+        let supabaseClient = null;
+        let isCloudOnline = false;
+        let isApplyingRemoteUpdate = false;
+
+        function setCloudStatus(status, label) {
+            const dot = document.getElementById('cloud-status-dot');
+            const text = document.getElementById('cloud-status-text');
+            if (!dot || !text) return;
+
+            dot.classList.remove('bg-amber-500', 'bg-emerald-500', 'bg-red-500', 'animate-pulse');
+            if (status === 'online') {
+                dot.classList.add('bg-emerald-500');
+            } else if (status === 'syncing') {
+                dot.classList.add('bg-amber-500', 'animate-pulse');
+            } else {
+                dot.classList.add('bg-red-500');
+            }
+            text.textContent = label;
+        }
+
+        // ==========================================
+        // 1. AUTENTICAÇÃO ÚNICA COMPARTILHADA
+        // ==========================================
+        const AUTH_PASS_KEY = 'ap_manutencoes_shared_pass_v1';
+        const AUTH_SESSION_KEY = 'ap_manutencoes_session_active_v1';
+
+        function getSharedPassword() {
+            return localStorage.getItem(AUTH_PASS_KEY) || '1234';
+        }
+
+        function checkAuthStatus() {
+            const isLogged = sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
+            const loginScreen = document.getElementById('login-screen');
+            const appShell = document.getElementById('app-shell');
+
+            if (isLogged) {
+                loginScreen.classList.add('hidden');
+                appShell.classList.remove('hidden');
+            } else {
+                loginScreen.classList.remove('hidden');
+                appShell.classList.add('hidden');
+                setTimeout(() => document.getElementById('login-password').focus(), 100);
+            }
+        }
+
+        function handleLogin(event) {
+            event.preventDefault();
+            const input = document.getElementById('login-password');
+            const errorMsg = document.getElementById('login-error');
+
+            if (input.value === getSharedPassword()) {
+                sessionStorage.setItem(AUTH_SESSION_KEY, 'true');
+                errorMsg.classList.add('hidden');
+                input.value = '';
+                checkAuthStatus();
+                refreshUI();
+            } else {
+                errorMsg.classList.remove('hidden');
+                input.select();
+            }
+        }
+
+        function logoutSystem() {
+            sessionStorage.removeItem(AUTH_SESSION_KEY);
+            checkAuthStatus();
+        }
+
+        function togglePasswordVisibility(inputId, btn) {
+            const input = document.getElementById(inputId);
+            const isPass = input.type === 'password';
+            input.type = isPass ? 'text' : 'password';
+            btn.innerHTML = `<i data-lucide="${isPass ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
+            lucide.createIcons();
+        }
+
+        function openPasswordModal() {
+            document.getElementById('new-access-password').value = getSharedPassword();
+            document.getElementById('password-modal').classList.remove('hidden');
+        }
+
+        function closePasswordModal() {
+            document.getElementById('password-modal').classList.add('hidden');
+        }
+
+        function saveNewPassword(event) {
+            event.preventDefault();
+            const newPass = document.getElementById('new-access-password').value.trim();
+            if (newPass.length < 4) return;
+            localStorage.setItem(AUTH_PASS_KEY, newPass);
+            saveAllState();
+            closePasswordModal();
+            showToast('Senha de acesso compartilhado atualizada!');
+        }
+
+        // ==========================================
+        // 2. ESTADO & PERSISTÊNCIA (NUVEM + LOCAL)
+        // ==========================================
+        const STORAGE_KEY_V4 = 'ap_manutencoes_v4';
+
+        let tickets = [];
+        let registry = {
+            sectors: [],
+            requesters: [],
+            repairers: []
+        };
+        let pendingConfirmCallback = null;
+
+        function getRelativeDate(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function getDefaultRegistry() {
+            return {
+                sectors: [
+                    'Cozinha',
+                    'Salão',
+                    'Estoque',
+                    'Externo',
+                    'Geral'
+                ],
+                requesters: [
+                    'Chef Rodrigo (Cozinha)',
+                    'Camila (Gerência)',
+                    'Lucas (Chapeiro)',
+                    'Fernanda (Estoque)',
+                    'Patrícia (Salão)'
+                ],
+                repairers: [
+                    'João Silva (Equipe Interna)',
+                    'ClimaTec Refrigeração',
+                    'EletroFix Manutenção Predial'
+                ]
+            };
+        }
+
+        function getDefaultTickets() {
+            return [
+                {
+                    id: 'OS-104',
+                    equipment: 'Freezer Vertical 02 (Carnes)',
+                    sector: 'Cozinha',
+                    description: 'Temperatura subindo acima de -4°C e borracha da porta ressecada.',
+                    priority: 'Urgente',
+                    status: 'Em Andamento',
+                    requestedBy: 'Chef Rodrigo (Cozinha)',
+                    repairedBy: '',
+                    openDate: getRelativeDate(-1),
+                    closeDate: '',
+                    notes: 'Técnico acionado para avaliar compressor e vedação.'
+                },
+                {
+                    id: 'OS-103',
+                    equipment: 'Chapa a Gás Industrial',
+                    sector: 'Cozinha',
+                    description: 'Queimador esquerdo falhando na ignição e chama amarelada.',
+                    priority: 'Alta',
+                    status: 'Pendente',
+                    requestedBy: 'Lucas (Chapeiro)',
+                    repairedBy: '',
+                    openDate: getRelativeDate(0),
+                    closeDate: '',
+                    notes: ''
+                },
+                {
+                    id: 'OS-102',
+                    equipment: 'Fritadeira Elétrica Água e Óleo',
+                    sector: 'Cozinha',
+                    description: 'Resistência principal queimada durante o turno da noite.',
+                    priority: 'Urgente',
+                    status: 'Não Realizado',
+                    requestedBy: 'Chef Rodrigo (Cozinha)',
+                    repairedBy: '',
+                    openDate: getRelativeDate(-2),
+                    closeDate: '',
+                    notes: '',
+                    problemReportedBy: 'João Silva (Equipe Interna)',
+                    problemDate: getRelativeDate(-1),
+                    problemReason: 'Peça em falta / aguardando compra',
+                    problemDetails: 'Resistência 220V 5000W queimou e não há reposição no estoque. Pedido enviado para compras.'
+                },
+                {
+                    id: 'OS-101',
+                    equipment: 'Ar Condicionado Cassete Salão',
+                    sector: 'Salão',
+                    description: 'Gotejamento na bandeja interna e limpeza de filtros.',
+                    priority: 'Normal',
+                    status: 'Concluída',
+                    requestedBy: 'Camila (Gerência)',
+                    repairedBy: 'ClimaTec Refrigeração',
+                    openDate: getRelativeDate(-5),
+                    closeDate: getRelativeDate(-3),
+                    notes: 'Desobstrução do dreno, higienização completa da turbina e teste de vazão.'
+                },
+                {
+                    id: 'OS-100',
+                    equipment: 'Seladora a Vácuo',
+                    sector: 'Estoque',
+                    description: 'Fio de solda rompido e fita teflon desgastada.',
+                    priority: 'Normal',
+                    status: 'Concluída',
+                    requestedBy: 'Fernanda (Estoque)',
+                    repairedBy: 'João Silva (Equipe Interna)',
+                    openDate: getRelativeDate(-9),
+                    closeDate: getRelativeDate(-8),
+                    notes: 'Troca da fita teflon e resistência de selagem concluída.'
+                }
+            ];
+        }
+
+        function saveAllState() {
+            const payload = {
+                tickets,
+                registry,
+                sharedPassword: getSharedPassword()
+            };
+
+            localStorage.setItem(STORAGE_KEY_V4, JSON.stringify(payload));
+
+            if (supabaseClient && !isApplyingRemoteUpdate) {
+                setCloudStatus('syncing', 'Salvando na nuvem...');
+                supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .upsert({
+                        id: SUPABASE_ROW_ID,
+                        payload: payload,
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'id' })
+                    .then(({ error }) => {
+                        if (error) {
+                            console.error('Erro ao salvar no Supabase:', error);
+                            setCloudStatus('offline', 'Modo Local (verifique tabela)');
+                        } else {
+                            isCloudOnline = true;
+                            setCloudStatus('online', 'Supabase Online');
+                        }
+                    });
+            }
+        }
+
+        function loadLocalCache() {
+            const raw = localStorage.getItem(STORAGE_KEY_V4);
+            if (raw !== null) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    tickets = Array.isArray(parsed.tickets) ? parsed.tickets : [];
+                    const loadedReg = parsed.registry || getDefaultRegistry();
+                    registry = {
+                        sectors: Array.isArray(loadedReg.sectors) ? loadedReg.sectors : getDefaultRegistry().sectors,
+                        requesters: Array.isArray(loadedReg.requesters) ? loadedReg.requesters : [],
+                        repairers: Array.isArray(loadedReg.repairers) ? loadedReg.repairers : []
+                    };
+                    if (parsed.sharedPassword && typeof parsed.sharedPassword === 'string') {
+                        localStorage.setItem(AUTH_PASS_KEY, parsed.sharedPassword);
+                    }
+                    return true;
+                } catch (e) {
+                    // Fallback para dados padrão
+                }
+            }
+            registry = getDefaultRegistry();
+            tickets = getDefaultTickets();
+            localStorage.setItem(STORAGE_KEY_V4, JSON.stringify({
+                tickets,
+                registry,
+                sharedPassword: getSharedPassword()
+            }));
+            return false;
+        }
+
+        function applyCloudPayload(payload) {
+            if (!payload || typeof payload !== 'object') return;
+            isApplyingRemoteUpdate = true;
+            try {
+                if (Array.isArray(payload.tickets)) {
+                    tickets = payload.tickets;
+                }
+                if (payload.registry && typeof payload.registry === 'object') {
+                    registry = {
+                        sectors: Array.isArray(payload.registry.sectors) ? payload.registry.sectors : [],
+                        requesters: Array.isArray(payload.registry.requesters) ? payload.registry.requesters : [],
+                        repairers: Array.isArray(payload.registry.repairers) ? payload.registry.repairers : []
+                    };
+                }
+                if (payload.sharedPassword && typeof payload.sharedPassword === 'string') {
+                    localStorage.setItem(AUTH_PASS_KEY, payload.sharedPassword);
+                }
+                localStorage.setItem(STORAGE_KEY_V4, JSON.stringify({
+                    tickets,
+                    registry,
+                    sharedPassword: getSharedPassword()
+                }));
+                refreshUI();
+            } finally {
+                isApplyingRemoteUpdate = false;
+            }
+        }
+
+        async function initCloudSync() {
+            if (!window.supabase || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
+                setCloudStatus('offline', 'Modo Local');
+                return;
+            }
+
+            try {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                setCloudStatus('syncing', 'Sincronizando...');
+
+                const { data, error } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .select('payload')
+                    .eq('id', SUPABASE_ROW_ID)
+                    .maybeSingle();
+
+                if (error) {
+                    console.error('Erro ao ler Supabase:', error);
+                    setCloudStatus('offline', 'Modo Local (crie a tabela SQL)');
+                    return;
+                }
+
+                if (data && data.payload) {
+                    applyCloudPayload(data.payload);
+                } else {
+                    // Primeiro acesso: envia os dados iniciais para a nuvem
+                    saveAllState();
+                }
+
+                isCloudOnline = true;
+                setCloudStatus('online', 'Supabase Online');
+
+                // Escuta atualizações em tempo real de outros dispositivos (com fallback seguro se WebSocket for bloqueado no sandbox)
+                try {
+                    if (typeof WebSocket !== 'undefined') {
+                        supabaseClient
+                            .channel('ap-manutencoes-realtime')
+                            .on(
+                                'postgres_changes',
+                                {
+                                    event: '*',
+                                    schema: 'public',
+                                    table: SUPABASE_TABLE,
+                                    filter: `id=eq.${SUPABASE_ROW_ID}`
+                                },
+                                (change) => {
+                                    if (change.new && change.new.payload) {
+                                        applyCloudPayload(change.new.payload);
+                                        setCloudStatus('online', 'Supabase Online');
+                                    }
+                                }
+                            )
+                            .subscribe();
+                    }
+                } catch (wsErr) {
+                    // Ignora bloqueio de WebSocket em ambientes sandbox e usa sincronização periódica
+                }
+
+                // Sincronização periódica de reserva a cada 15 segundos (garante atualização mesmo sem WebSocket)
+                setInterval(async () => {
+                    if (!supabaseClient || isApplyingRemoteUpdate) return;
+                    try {
+                        const { data: latest, error: pollErr } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .select('payload')
+                            .eq('id', SUPABASE_ROW_ID)
+                            .maybeSingle();
+                        if (!pollErr && latest && latest.payload) {
+                            applyCloudPayload(latest.payload);
+                        }
+                    } catch (e) {
+                        // Silencioso em caso de oscilação de rede
+                    }
+                }, 15000);
+            } catch (err) {
+                console.error('Falha na inicialização do Supabase:', err);
+                setCloudStatus('offline', 'Modo Local');
+            }
+        }
+
+        // ==========================================
+        // BACKUP EM ARQUIVO JSON (EXPORTAR / IMPORTAR)
+        // ==========================================
+        function exportBackupJSON() {
+            const backupData = {
+                app: 'A.P Manutenções',
+                exportedAt: new Date().toISOString(),
+                tickets,
+                registry,
+                sharedPassword: getSharedPassword()
+            };
+            const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = getRelativeDate(0);
+            a.href = url;
+            a.download = `ap_manutencoes_backup_${dateStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Backup JSON exportado com sucesso!');
+        }
+
+        function triggerImportBackup() {
+            const input = document.getElementById('import-backup-input');
+            input.value = '';
+            input.click();
+        }
+
+        function handleImportBackupFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || !Array.isArray(parsed.tickets) || !parsed.registry) {
+                        showToast('Arquivo de backup inválido.');
+                        return;
+                    }
+
+                    openConfirmModal(
+                        'Restaurar Backup',
+                        `Deseja importar ${parsed.tickets.length} chamado(s) e os cadastros deste arquivo? Os dados atuais serão substituídos.`,
+                        () => {
+                            tickets = parsed.tickets;
+                            registry = {
+                                sectors: Array.isArray(parsed.registry.sectors) ? parsed.registry.sectors : [],
+                                requesters: Array.isArray(parsed.registry.requesters) ? parsed.registry.requesters : [],
+                                repairers: Array.isArray(parsed.registry.repairers) ? parsed.registry.repairers : []
+                            };
+                            if (parsed.sharedPassword && typeof parsed.sharedPassword === 'string') {
+                                localStorage.setItem(AUTH_PASS_KEY, parsed.sharedPassword);
+                            }
+                            saveAllState();
+                            refreshUI();
+                            showToast('Backup restaurado e sincronizado!');
+                        }
+                    );
+                } catch (err) {
+                    showToast('Erro ao ler o arquivo JSON.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function clearAllRecords() {
+            openConfirmModal(
+                'Limpar Todos os Dados',
+                'Isso apagará todas as solicitações, consertos, problemas relatados e cadastros salvos para começar do zero. Continuar?',
+                () => {
+                    tickets = [];
+                    registry = { sectors: [], requesters: [], repairers: [] };
+                    saveAllState();
+                    refreshUI();
+                    showToast('Todos os dados e cadastros foram limpos.');
+                }
+            );
+        }
+
+        // ==========================================
+        // 3. DASHBOARD & NAVEGAÇÃO DE ABAS
+        // ==========================================
+        function updateDashboard() {
+            const total = tickets.length;
+            const completed = tickets.filter(t => t.status === 'Concluída').length;
+            const uncompleted = tickets.filter(t => t.status === 'Não Realizado').length;
+            const openTickets = tickets.filter(t => t.status === 'Pendente' || t.status === 'Em Andamento');
+            const openTotal = openTickets.length;
+            const urgentOpen = openTickets.filter(t => t.priority === 'Urgente').length;
+            const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+            const totalRegistryItems = registry.sectors.length + registry.requesters.length + registry.repairers.length;
+
+            // KPI 1: Total de Chamados
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-rate').textContent = `${rate}% concluídos`;
+
+            // KPI 2: Pendentes / Em Andamento
+            document.getElementById('kpi-open').textContent = openTotal;
+            document.getElementById('kpi-urgent').textContent = `${urgentOpen} urgente${urgentOpen === 1 ? '' : 's'}`;
+
+            // KPI 3: Consertos Realizados
+            document.getElementById('kpi-completed').textContent = completed;
+
+            // KPI 4: Não Realizados / Problemas (destacado em vermelho quando > 0)
+            const kpiUncCard = document.getElementById('kpi-uncompleted-card');
+            const kpiUncVal = document.getElementById('kpi-uncompleted');
+            const kpiUncSub = document.getElementById('kpi-uncompleted-sub');
+            kpiUncVal.textContent = uncompleted;
+
+            if (uncompleted > 0) {
+                kpiUncCard.classList.remove('bg-white', 'border-zinc-200');
+                kpiUncCard.classList.add('bg-red-50/70', 'border-red-300');
+                kpiUncSub.textContent = `${uncompleted} alerta${uncompleted === 1 ? '' : 's'} ativo${uncompleted === 1 ? '' : 's'}`;
+            } else {
+                kpiUncCard.classList.remove('bg-red-50/70', 'border-red-300');
+                kpiUncCard.classList.add('bg-white', 'border-zinc-200');
+                kpiUncSub.textContent = 'nenhum bloqueio';
+            }
+
+            // KPI 5: Cadastros Ativos
+            document.getElementById('kpi-registry').textContent = totalRegistryItems;
+            document.getElementById('kpi-registry-sub').textContent = `${registry.sectors.length} set. • ${registry.requesters.length + registry.repairers.length} pess.`;
+
+            // Badges das Abas
+            document.getElementById('badge-requests-count').textContent = openTotal;
+            document.getElementById('badge-repairs-count').textContent = completed;
+            document.getElementById('badge-uncompleted-count').textContent = uncompleted;
+            document.getElementById('badge-registry-count').textContent = totalRegistryItems;
+        }
+
+        function switchTab(tab) {
+            const views = ['requests', 'repairs', 'uncompleted', 'registry'];
+
+            views.forEach(v => {
+                const viewEl = document.getElementById(`view-${v}`);
+                const tabBtn = document.getElementById(`tab-${v}`);
+                const badgeEl = document.getElementById(`badge-${v}-count`);
+
+                if (v === tab) {
+                    viewEl.classList.remove('hidden');
+                    tabBtn.classList.add('border-zinc-950', 'text-zinc-950', 'font-bold');
+                    tabBtn.classList.remove('border-transparent', 'text-zinc-500', 'font-medium');
+                    badgeEl.classList.add('bg-zinc-950', 'text-white');
+                    badgeEl.classList.remove('bg-zinc-200', 'text-zinc-700');
+                } else {
+                    viewEl.classList.add('hidden');
+                    tabBtn.classList.remove('border-zinc-950', 'text-zinc-950', 'font-bold');
+                    tabBtn.classList.add('border-transparent', 'text-zinc-500', 'font-medium');
+                    badgeEl.classList.remove('bg-zinc-950', 'text-white');
+                    badgeEl.classList.add('bg-zinc-200', 'text-zinc-700');
+                }
+            });
+        }
+
+        function goToRegistryFromModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+            switchTab('registry');
+            showToast('Cadastre o item desejado e depois abra o formulário novamente.');
+        }
+
+        // ==========================================
+        // 4. ABA 1: RENDERIZAR SOLICITAÇÕES (ABERTAS)
+        // ==========================================
+        function renderRequests() {
+            const listEl = document.getElementById('requests-list');
+            const emptyEl = document.getElementById('requests-empty');
+
+            const query = document.getElementById('search-requests').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('filter-req-status').value;
+            const priorityFilter = document.getElementById('filter-req-priority').value;
+            const sectorFilter = document.getElementById('filter-req-sector').value;
+
+            const openOnly = tickets.filter(t => t.status === 'Pendente' || t.status === 'Em Andamento');
+
+            const filtered = openOnly.filter(t => {
+                const matchesSearch = !query ||
+                    t.equipment.toLowerCase().includes(query) ||
+                    t.description.toLowerCase().includes(query) ||
+                    (t.requestedBy && t.requestedBy.toLowerCase().includes(query)) ||
+                    (t.sector && t.sector.toLowerCase().includes(query)) ||
+                    t.id.toLowerCase().includes(query);
+                const matchesStatus = statusFilter === 'ALL' || t.status === statusFilter;
+                const matchesPriority = priorityFilter === 'ALL' || t.priority === priorityFilter;
+                const matchesSector = sectorFilter === 'ALL' || t.sector === sectorFilter;
+                return matchesSearch && matchesStatus && matchesPriority && matchesSector;
+            });
+
+            const priorityWeight = { 'Urgente': 3, 'Alta': 2, 'Normal': 1 };
+            filtered.sort((a, b) => {
+                const pDiff = (priorityWeight[b.priority] || 0) - (priorityWeight[a.priority] || 0);
+                if (pDiff !== 0) return pDiff;
+                return new Date(b.openDate) - new Date(a.openDate);
+            });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            listEl.innerHTML = filtered.map(t => {
+                const isUrgent = t.priority === 'Urgente';
+                const cardBorder = isUrgent ? 'border-l-4 border-l-red-600 border-zinc-200' : 'border-zinc-200';
+
+                const priorityBadge = {
+                    'Urgente': 'bg-red-50 text-red-700 border-red-200',
+                    'Alta': 'bg-amber-50 text-amber-800 border-amber-200',
+                    'Normal': 'bg-zinc-100 text-zinc-700 border-zinc-200'
+                }[t.priority] || 'bg-zinc-100 text-zinc-700';
+
+                const statusBadge = {
+                    'Pendente': 'bg-zinc-100 text-zinc-800 border-zinc-300',
+                    'Em Andamento': 'bg-blue-50 text-blue-700 border-blue-200'
+                }[t.status];
+
+                const statusIcon = t.status === 'Pendente' ? 'clock' : 'loader';
+
+                return `
+                <article class="bg-white border ${cardBorder} rounded-xl p-4 sm:p-5 shadow-xs hover:border-zinc-300 transition-all">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="space-y-2 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-mono text-xs font-bold text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded">${escapeHTML(t.id)}</span>
+                                <span class="text-xs font-semibold text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded">${escapeHTML(t.sector || 'Cozinha')}</span>
+                                <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${priorityBadge}">
+                                    ${isUrgent ? '<span class="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse"></span>' : ''}
+                                    ${escapeHTML(t.priority)}
+                                </span>
+                                <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${statusBadge}">
+                                    <i data-lucide="${statusIcon}" class="w-3 h-3"></i>
+                                    ${escapeHTML(t.status)}
+                                </span>
+                            </div>
+
+                            <div>
+                                <h3 class="text-base font-bold text-zinc-950">${escapeHTML(t.equipment)}</h3>
+                                <p class="text-sm text-zinc-600 mt-0.5 leading-relaxed">${escapeHTML(t.description)}</p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1 text-xs text-zinc-500">
+                                <span class="inline-flex items-center gap-1.5 text-zinc-800 bg-zinc-100/90 px-2.5 py-1 rounded-md">
+                                    <i data-lucide="user" class="w-3.5 h-3.5 text-zinc-500"></i>
+                                    Solicitado por: <strong class="font-bold text-zinc-950">${escapeHTML(t.requestedBy || 'Não informado')}</strong>
+                                </span>
+                                <span class="inline-flex items-center gap-1">
+                                    <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                    Aberto em: <strong class="font-mono text-zinc-700">${formatDateBR(t.openDate)}</strong>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Ações da Solicitação -->
+                        <div class="flex flex-wrap items-center gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-zinc-100 shrink-0">
+                            ${t.status === 'Pendente' ? `
+                                <button onclick="changeTicketStatus('${t.id}', 'Em Andamento')" class="px-3 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer">
+                                    Iniciar Atendimento
+                                </button>
+                            ` : ''}
+
+                            <button onclick="openCompleteModal('${t.id}', false)" class="px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                <span>Registrar Conserto / Concluir</span>
+                            </button>
+
+                            <button onclick="openProblemModal('${t.id}', false)" title="Marcar que não foi possível consertar ou relatar problema" class="px-3 py-1.5 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i>
+                                <span>Não Foi Possível</span>
+                            </button>
+
+                            <button onclick="openWhatsAppModal('${t.id}', false)" title="Compartilhar OS no WhatsApp" class="p-2 text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer">
+                                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                            </button>
+
+                            <button onclick="openTicketModal('${t.id}')" title="Editar Solicitação" class="p-2 text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 rounded-lg transition-colors cursor-pointer">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+
+                            <button onclick="deleteTicket('${t.id}')" title="Excluir Solicitação" class="p-2 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function resetRequestFilters() {
+            document.getElementById('search-requests').value = '';
+            document.getElementById('filter-req-status').value = 'ALL';
+            document.getElementById('filter-req-priority').value = 'ALL';
+            document.getElementById('filter-req-sector').value = 'ALL';
+            renderRequests();
+        }
+
+        // ==========================================
+        // 5. ABA 2: RENDERIZAR CONSERTOS REALIZADOS
+        // ==========================================
+        function renderRepairs() {
+            const listEl = document.getElementById('repairs-list');
+            const emptyEl = document.getElementById('repairs-empty');
+            const techSelect = document.getElementById('filter-rep-technician');
+
+            const completedOnly = tickets.filter(t => t.status === 'Concluída');
+
+            // Atualiza dinamicamente as opções do filtro de quem consertou
+            const currentTechFilter = techSelect.value;
+            const uniqueTechs = [...new Set(completedOnly.map(t => t.repairedBy).filter(Boolean))].sort();
+            techSelect.innerHTML = `<option value="ALL">Consertado por: Todos</option>` +
+                uniqueTechs.map(tech => `<option value="${escapeHTML(tech)}">${escapeHTML(tech)}</option>`).join('');
+            if (uniqueTechs.includes(currentTechFilter)) {
+                techSelect.value = currentTechFilter;
+            }
+
+            const query = document.getElementById('search-repairs').value.toLowerCase().trim();
+            const techFilter = techSelect.value;
+            const sectorFilter = document.getElementById('filter-rep-sector').value;
+
+            const filtered = completedOnly.filter(t => {
+                const matchesSearch = !query ||
+                    t.equipment.toLowerCase().includes(query) ||
+                    (t.repairedBy && t.repairedBy.toLowerCase().includes(query)) ||
+                    (t.requestedBy && t.requestedBy.toLowerCase().includes(query)) ||
+                    (t.notes && t.notes.toLowerCase().includes(query)) ||
+                    t.description.toLowerCase().includes(query) ||
+                    t.id.toLowerCase().includes(query);
+                const matchesTech = techFilter === 'ALL' || t.repairedBy === techFilter;
+                const matchesSector = sectorFilter === 'ALL' || t.sector === sectorFilter;
+                return matchesSearch && matchesTech && matchesSector;
+            });
+
+            filtered.sort((a, b) => new Date(b.closeDate || b.openDate) - new Date(a.closeDate || a.openDate));
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            listEl.innerHTML = filtered.map(t => {
+                return `
+                <article class="bg-white border border-l-4 border-l-emerald-600 border-zinc-200 rounded-xl p-4 sm:p-5 shadow-xs hover:border-zinc-300 transition-all">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="space-y-2.5 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-mono text-xs font-bold text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded">${escapeHTML(t.id)}</span>
+                                <span class="text-xs font-semibold text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded">${escapeHTML(t.sector || 'Cozinha')}</span>
+                                <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">
+                                    <i data-lucide="check-circle-2" class="w-3 h-3"></i>
+                                    Conserto Concluído
+                                </span>
+                            </div>
+
+                            <div>
+                                <h3 class="text-base font-bold text-zinc-950">${escapeHTML(t.equipment)}</h3>
+                                <p class="text-xs text-zinc-500 mt-0.5">Defeito relatado: <span class="text-zinc-700">${escapeHTML(t.description)}</span></p>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                                <div class="flex items-center gap-2 text-xs bg-emerald-50/80 border border-emerald-200 text-emerald-950 px-3 py-2 rounded-lg">
+                                    <i data-lucide="wrench" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                                    <div>
+                                        <span class="block text-[10px] uppercase tracking-wider font-bold text-emerald-700">Consertado por</span>
+                                        <strong class="font-bold text-sm text-emerald-950">${escapeHTML(t.repairedBy || 'Não informado')}</strong>
+                                        ${t.closeDate ? `<span class="text-[11px] font-mono text-emerald-700 ml-1">(${formatDateBR(t.closeDate)})</span>` : ''}
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-2 text-xs bg-zinc-50 border border-zinc-200 text-zinc-800 px-3 py-2 rounded-lg">
+                                    <i data-lucide="user" class="w-4 h-4 text-zinc-500 shrink-0"></i>
+                                    <div>
+                                        <span class="block text-[10px] uppercase tracking-wider font-bold text-zinc-500">Solicitado por</span>
+                                        <strong class="font-semibold text-zinc-900">${escapeHTML(t.requestedBy || 'Não informado')}</strong>
+                                        <span class="text-[11px] font-mono text-zinc-500 ml-1">(${formatDateBR(t.openDate)})</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            ${t.notes ? `
+                                <p class="text-xs text-zinc-700 bg-zinc-50 border border-zinc-200/80 rounded-lg px-3 py-2">
+                                    <strong class="text-zinc-950">Serviço realizado:</strong> ${escapeHTML(t.notes)}
+                                </p>
+                            ` : ''}
+                        </div>
+
+                        <!-- Ações do Histórico -->
+                        <div class="flex flex-wrap items-center gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-zinc-100 shrink-0">
+                            <button onclick="openCompleteModal('${t.id}', true)" class="px-3 py-1.5 text-xs font-bold text-zinc-800 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                <span>Editar Conserto</span>
+                            </button>
+
+                            <button onclick="reopenTicket('${t.id}')" class="px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 bg-white border border-zinc-200 hover:bg-zinc-50 rounded-lg transition-colors cursor-pointer">
+                                Reabrir Chamado
+                            </button>
+
+                            <button onclick="deleteTicket('${t.id}')" title="Excluir Registro" class="p-2 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function resetRepairFilters() {
+            document.getElementById('search-repairs').value = '';
+            document.getElementById('filter-rep-technician').value = 'ALL';
+            document.getElementById('filter-rep-sector').value = 'ALL';
+            renderRepairs();
+        }
+
+        // ==========================================
+        // 5B. ABA 3: RENDERIZAR NÃO REALIZADOS / PROBLEMAS
+        // ==========================================
+        function renderUncompleted() {
+            const listEl = document.getElementById('uncompleted-list');
+            const emptyEl = document.getElementById('uncompleted-empty');
+
+            const query = document.getElementById('search-uncompleted').value.toLowerCase().trim();
+            const reasonFilter = document.getElementById('filter-unc-reason').value;
+            const sectorFilter = document.getElementById('filter-unc-sector').value;
+
+            const uncompletedOnly = tickets.filter(t => t.status === 'Não Realizado');
+
+            const filtered = uncompletedOnly.filter(t => {
+                const matchesSearch = !query ||
+                    t.equipment.toLowerCase().includes(query) ||
+                    (t.problemReason && t.problemReason.toLowerCase().includes(query)) ||
+                    (t.problemDetails && t.problemDetails.toLowerCase().includes(query)) ||
+                    (t.problemReportedBy && t.problemReportedBy.toLowerCase().includes(query)) ||
+                    (t.requestedBy && t.requestedBy.toLowerCase().includes(query)) ||
+                    t.id.toLowerCase().includes(query);
+                const matchesReason = reasonFilter === 'ALL' || t.problemReason === reasonFilter;
+                const matchesSector = sectorFilter === 'ALL' || t.sector === sectorFilter;
+                return matchesSearch && matchesReason && matchesSector;
+            });
+
+            filtered.sort((a, b) => new Date(b.problemDate || b.openDate) - new Date(a.problemDate || a.openDate));
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            listEl.innerHTML = filtered.map(t => {
+                return `
+                <article class="bg-white border border-l-4 border-l-red-600 border-zinc-200 rounded-xl p-4 sm:p-5 shadow-xs hover:border-zinc-300 transition-all">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="space-y-2.5 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-mono text-xs font-bold text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded">${escapeHTML(t.id)}</span>
+                                <span class="text-xs font-semibold text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded">${escapeHTML(t.sector || 'Cozinha')}</span>
+                                <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border bg-red-50 text-red-700 border-red-200">
+                                    <i data-lucide="alert-octagon" class="w-3 h-3"></i>
+                                    Não Realizado / Impedido
+                                </span>
+                                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                    ${escapeHTML(t.problemReason || 'Impedimento técnico')}
+                                </span>
+                            </div>
+
+                            <div>
+                                <h3 class="text-base font-bold text-zinc-950">${escapeHTML(t.equipment)}</h3>
+                                ${t.description && t.description !== t.problemDetails ? `
+                                    <p class="text-xs text-zinc-500 mt-0.5">Solicitação original: <span class="text-zinc-700">${escapeHTML(t.description)}</span></p>
+                                ` : ''}
+                            </div>
+
+                            <!-- Bloco de Destaque do Relato do Problema -->
+                            <div class="p-3 bg-red-50/70 border border-red-200 rounded-lg text-xs text-red-950 space-y-1">
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-red-700">
+                                    <span>RELATO DO IMPEDIMENTO / PROBLEMA</span>
+                                    <span>Relatado por: ${escapeHTML(t.problemReportedBy || 'Não informado')} ${t.problemDate ? `(${formatDateBR(t.problemDate)})` : ''}</span>
+                                </div>
+                                <p class="text-sm font-medium text-zinc-900 leading-relaxed">${escapeHTML(t.problemDetails || 'Sem detalhes adicionais.')}</p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
+                                <span>Solicitado originalmente por: <strong class="text-zinc-700">${escapeHTML(t.requestedBy || '-')}</strong></span>
+                                <span>•</span>
+                                <span>Data da abertura: <strong class="font-mono text-zinc-700">${formatDateBR(t.openDate)}</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Ações de Resolução -->
+                        <div class="flex flex-wrap items-center gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-zinc-100 shrink-0">
+                            <button onclick="openCompleteModal('${t.id}', false)" class="px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                <span>Concluir Conserto Agora</span>
+                            </button>
+
+                            <button onclick="reopenTicket('${t.id}')" class="px-3 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer">
+                                Reabrir Solicitação
+                            </button>
+
+                            <button onclick="openProblemModal('${t.id}', true)" title="Editar Relato do Problema" class="p-2 text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 rounded-lg transition-colors cursor-pointer">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+
+                            <button onclick="deleteTicket('${t.id}')" title="Excluir Registro" class="p-2 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function resetUncompletedFilters() {
+            document.getElementById('search-uncompleted').value = '';
+            document.getElementById('filter-unc-reason').value = 'ALL';
+            document.getElementById('filter-unc-sector').value = 'ALL';
+            renderUncompleted();
+        }
+
+        // ==========================================
+        // 6. ABA 4: RENDERIZAR E GERENCIAR CADASTROS
+        // ==========================================
+        function populateSectorFilterDropdowns() {
+            const filterIds = ['filter-req-sector', 'filter-rep-sector', 'filter-unc-sector'];
+            const ticketSectors = tickets.map(t => t.sector).filter(Boolean);
+            const allSectors = [...new Set([...registry.sectors, ...ticketSectors])].sort((a, b) => a.localeCompare(b));
+
+            filterIds.forEach(id => {
+                const select = document.getElementById(id);
+                if (!select) return;
+                const currentVal = select.value;
+                select.innerHTML = `<option value="ALL">Setor: Todos</option>` +
+                    allSectors.map(sec => `<option value="${escapeHTML(sec)}">${escapeHTML(sec)}</option>`).join('');
+                if (allSectors.includes(currentVal)) {
+                    select.value = currentVal;
+                }
+            });
+        }
+
+        function renderRegistry() {
+            // Contadores
+            document.getElementById('count-sectors').textContent = registry.sectors.length;
+            document.getElementById('count-requesters').textContent = registry.requesters.length;
+            document.getElementById('count-repairers').textContent = registry.repairers.length;
+
+            // Lista A: Setores
+            const secList = document.getElementById('list-reg-sectors');
+            if (registry.sectors.length === 0) {
+                secList.innerHTML = `<p class="text-xs text-zinc-400 text-center py-6">Nenhum setor cadastrado.</p>`;
+            } else {
+                secList.innerHTML = registry.sectors.map((secName, idx) => `
+                    <div class="py-2.5 px-2 flex items-center justify-between gap-2 hover:bg-zinc-50 rounded-lg">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-zinc-900"></span>
+                            <span class="text-sm font-semibold text-zinc-900">${escapeHTML(secName)}</span>
+                        </div>
+                        <button onclick="deleteSectorRegistry(${idx})" title="Remover setor" class="p-1.5 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            // Lista B: Quem Solicita
+            const reqList = document.getElementById('list-reg-requesters');
+            if (registry.requesters.length === 0) {
+                reqList.innerHTML = `<p class="text-xs text-zinc-400 text-center py-6">Nenhum solicitante cadastrado.</p>`;
+            } else {
+                reqList.innerHTML = registry.requesters.map((name, idx) => `
+                    <div class="py-2.5 px-2 flex items-center justify-between gap-2 hover:bg-zinc-50 rounded-lg">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-zinc-400"></span>
+                            <span class="text-sm font-medium text-zinc-900">${escapeHTML(name)}</span>
+                        </div>
+                        <button onclick="deleteRequesterRegistry(${idx})" title="Remover solicitante" class="p-1.5 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            // Lista C: Quem Conserta
+            const repList = document.getElementById('list-reg-repairers');
+            if (registry.repairers.length === 0) {
+                repList.innerHTML = `<p class="text-xs text-zinc-400 text-center py-6">Nenhum técnico/prestador cadastrado.</p>`;
+            } else {
+                repList.innerHTML = registry.repairers.map((name, idx) => `
+                    <div class="py-2.5 px-2 flex items-center justify-between gap-2 hover:bg-zinc-50 rounded-lg">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span class="text-sm font-medium text-zinc-900">${escapeHTML(name)}</span>
+                        </div>
+                        <button onclick="deleteRepairerRegistry(${idx})" title="Remover responsável" class="p-1.5 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function addSectorRegistry(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('reg-sec-name');
+            const name = nameInput.value.trim();
+
+            if (!name) return;
+
+            const exists = registry.sectors.some(s => s.toLowerCase() === name.toLowerCase());
+            if (exists) {
+                showToast('Este setor já está cadastrado.');
+                return;
+            }
+
+            registry.sectors.push(name);
+            saveAllState();
+            nameInput.value = '';
+            refreshUI();
+            showToast(`Setor "${name}" cadastrado!`);
+        }
+
+        function deleteSectorRegistry(index) {
+            const removed = registry.sectors[index];
+            registry.sectors.splice(index, 1);
+            saveAllState();
+            refreshUI();
+            showToast(`Setor "${removed}" removido.`);
+        }
+
+        function addRequesterRegistry(event) {
+            event.preventDefault();
+            const input = document.getElementById('reg-req-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            const exists = registry.requesters.some(r => r.toLowerCase() === name.toLowerCase());
+            if (exists) {
+                showToast('Este solicitante já está cadastrado.');
+                return;
+            }
+
+            registry.requesters.push(name);
+            saveAllState();
+            input.value = '';
+            refreshUI();
+            showToast(`Solicitante "${name}" cadastrado!`);
+        }
+
+        function deleteRequesterRegistry(index) {
+            const removed = registry.requesters[index];
+            registry.requesters.splice(index, 1);
+            saveAllState();
+            refreshUI();
+            showToast(`Solicitante "${removed}" removido.`);
+        }
+
+        function addRepairerRegistry(event) {
+            event.preventDefault();
+            const input = document.getElementById('reg-rep-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            const exists = registry.repairers.some(r => r.toLowerCase() === name.toLowerCase());
+            if (exists) {
+                showToast('Este responsável já está cadastrado.');
+                return;
+            }
+
+            registry.repairers.push(name);
+            saveAllState();
+            input.value = '';
+            refreshUI();
+            showToast(`Responsável "${name}" cadastrado!`);
+        }
+
+        function deleteRepairerRegistry(index) {
+            const removed = registry.repairers[index];
+            registry.repairers.splice(index, 1);
+            saveAllState();
+            refreshUI();
+            showToast(`Responsável "${removed}" removido.`);
+        }
+
+        // ==========================================
+        // 7. MODAIS DE SOLICITAÇÃO & CONSERTO
+        // ==========================================
+        function populateTicketFormDropdowns(selectedSector = '', selectedRequester = '') {
+            // Dropdown de Setores
+            const secSelect = document.getElementById('ticket-sector-select');
+            const secCustom = document.getElementById('ticket-sector-custom');
+
+            let secOptions = registry.sectors.map(sec =>
+                `<option value="${escapeHTML(sec)}">${escapeHTML(sec)}</option>`
+            ).join('');
+            secOptions += `<option value="__CUSTOM__">+ Outro / Digitar setor avulso...</option>`;
+            secSelect.innerHTML = secOptions;
+
+            if (selectedSector) {
+                if (registry.sectors.includes(selectedSector)) {
+                    secSelect.value = selectedSector;
+                    secCustom.classList.add('hidden');
+                    secCustom.required = false;
+                } else {
+                    secSelect.value = '__CUSTOM__';
+                    secCustom.value = selectedSector;
+                    secCustom.classList.remove('hidden');
+                    secCustom.required = true;
+                }
+            } else if (registry.sectors.length > 0) {
+                secSelect.value = registry.sectors[0];
+                secCustom.classList.add('hidden');
+                secCustom.required = false;
+            } else {
+                secSelect.value = '__CUSTOM__';
+                secCustom.value = '';
+                secCustom.classList.remove('hidden');
+                secCustom.required = true;
+            }
+
+            // Dropdown de Quem Solicita
+            const reqSelect = document.getElementById('ticket-requester-select');
+            const reqCustom = document.getElementById('ticket-requester-custom');
+
+            let reqOptions = registry.requesters.map(name =>
+                `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`
+            ).join('');
+            reqOptions += `<option value="__CUSTOM__">+ Outro / Digitar nome avulso...</option>`;
+            reqSelect.innerHTML = reqOptions;
+
+            if (selectedRequester) {
+                if (registry.requesters.includes(selectedRequester)) {
+                    reqSelect.value = selectedRequester;
+                    reqCustom.classList.add('hidden');
+                    reqCustom.required = false;
+                } else {
+                    reqSelect.value = '__CUSTOM__';
+                    reqCustom.value = selectedRequester;
+                    reqCustom.classList.remove('hidden');
+                    reqCustom.required = true;
+                }
+            } else if (registry.requesters.length > 0) {
+                reqSelect.value = registry.requesters[0];
+                reqCustom.classList.add('hidden');
+                reqCustom.required = false;
+            } else {
+                reqSelect.value = '__CUSTOM__';
+                reqCustom.value = '';
+                reqCustom.classList.remove('hidden');
+                reqCustom.required = true;
+            }
+        }
+
+        function handleTicketSectorChange() {
+            const secSelect = document.getElementById('ticket-sector-select');
+            const secCustom = document.getElementById('ticket-sector-custom');
+
+            if (secSelect.value === '__CUSTOM__') {
+                secCustom.classList.remove('hidden');
+                secCustom.required = true;
+                secCustom.focus();
+            } else {
+                secCustom.classList.add('hidden');
+                secCustom.required = false;
+            }
+        }
+
+        function handleRequesterSelectChange() {
+            const reqSelect = document.getElementById('ticket-requester-select');
+            const reqCustom = document.getElementById('ticket-requester-custom');
+
+            if (reqSelect.value === '__CUSTOM__') {
+                reqCustom.classList.remove('hidden');
+                reqCustom.required = true;
+                reqCustom.focus();
+            } else {
+                reqCustom.classList.add('hidden');
+                reqCustom.required = false;
+            }
+        }
+
+        function openTicketModal(ticketId = null) {
+            const modal = document.getElementById('ticket-modal');
+            const form = document.getElementById('ticket-form');
+            const title = document.getElementById('modal-ticket-title');
+
+            form.reset();
+
+            if (ticketId) {
+                const ticket = tickets.find(t => t.id === ticketId);
+                if (!ticket) return;
+
+                title.textContent = `Editar Solicitação (${ticket.id})`;
+                document.getElementById('ticket-id').value = ticket.id;
+                document.getElementById('ticket-equipment').value = ticket.equipment || '';
+                populateTicketFormDropdowns(ticket.sector, ticket.requestedBy);
+                document.getElementById('ticket-priority').value = ticket.priority;
+                document.getElementById('ticket-openDate').value = ticket.openDate;
+                document.getElementById('ticket-description').value = ticket.description;
+            } else {
+                title.textContent = 'Nova Solicitação de Manutenção';
+                document.getElementById('ticket-id').value = '';
+                document.getElementById('ticket-equipment').value = '';
+                populateTicketFormDropdowns();
+                document.getElementById('ticket-openDate').value = getRelativeDate(0);
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeTicketModal() {
+            document.getElementById('ticket-modal').classList.add('hidden');
+        }
+
+        function saveTicket(event) {
+            event.preventDefault();
+
+            const idInput = document.getElementById('ticket-id').value;
+            const equipment = document.getElementById('ticket-equipment').value.trim();
+
+            const secSelectVal = document.getElementById('ticket-sector-select').value;
+            const sector = secSelectVal === '__CUSTOM__'
+                ? document.getElementById('ticket-sector-custom').value.trim()
+                : secSelectVal;
+
+            const reqSelectVal = document.getElementById('ticket-requester-select').value;
+            const requestedBy = reqSelectVal === '__CUSTOM__'
+                ? document.getElementById('ticket-requester-custom').value.trim()
+                : reqSelectVal;
+
+            const priority = document.getElementById('ticket-priority').value;
+            const openDate = document.getElementById('ticket-openDate').value;
+            const description = document.getElementById('ticket-description').value.trim();
+
+            if (!equipment || !sector || !requestedBy) return;
+
+            if (idInput) {
+                const idx = tickets.findIndex(t => t.id === idInput);
+                if (idx !== -1) {
+                    tickets[idx] = {
+                        ...tickets[idx],
+                        equipment,
+                        sector,
+                        requestedBy,
+                        priority,
+                        openDate,
+                        description
+                    };
+                    showToast(`Solicitação ${idInput} atualizada.`);
+                }
+                saveAllState();
+                closeTicketModal();
+                refreshUI();
+            } else {
+                const maxNum = tickets.reduce((max, t) => {
+                    const num = parseInt(t.id.replace('OS-', ''), 10);
+                    return !isNaN(num) && num > max ? num : max;
+                }, 100);
+
+                const newTicket = {
+                    id: `OS-${maxNum + 1}`,
+                    equipment,
+                    sector,
+                    requestedBy,
+                    repairedBy: '',
+                    priority,
+                    status: 'Pendente',
+                    openDate,
+                    closeDate: '',
+                    description,
+                    notes: ''
+                };
+                tickets.unshift(newTicket);
+                saveAllState();
+                closeTicketModal();
+                refreshUI();
+                switchTab('requests');
+                showToast(`Solicitação ${newTicket.id} aberta por ${requestedBy}!`);
+                openWhatsAppModal(newTicket.id, true);
+            }
+        }
+
+        function buildWhatsAppOSMessage(ticket) {
+            const priorityTag = ticket.priority === 'Urgente' ? '🚨 *URGENTE*' : ticket.priority;
+            return [
+                `🔧 *A.P MANUTENÇÕES — NOVA OS CADASTRADA*`,
+                ``,
+                `*OS:* ${ticket.id}`,
+                `*Aparelho:* ${ticket.equipment}`,
+                `*Setor:* ${ticket.sector || 'Geral'}`,
+                `*Prioridade:* ${priorityTag}`,
+                `*Solicitado por:* ${ticket.requestedBy || 'Não informado'}`,
+                `*Data:* ${formatDateBR(ticket.openDate)}`,
+                `*Problema:* ${ticket.description}`
+            ].join('\n');
+        }
+
+        function openWhatsAppModal(ticketId, isNewOS = false) {
+            const ticket = tickets.find(t => t.id === ticketId);
+            if (!ticket) return;
+
+            const message = buildWhatsAppOSMessage(ticket);
+            const encodedMsg = encodeURIComponent(message);
+
+            document.getElementById('whatsapp-modal-subtitle').textContent = isNewOS
+                ? `A solicitação ${ticket.id} foi salva! Clique abaixo para enviar o aviso no WhatsApp do técnico ou grupo:`
+                : `Envie os detalhes da solicitação ${ticket.id} diretamente pelo WhatsApp:`;
+
+            document.getElementById('whatsapp-preview-text').textContent = message;
+            document.getElementById('whatsapp-share-link').href = `https://wa.me/?text=${encodedMsg}`;
+            document.getElementById('whatsapp-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeWhatsAppModal() {
+            document.getElementById('whatsapp-modal').classList.add('hidden');
+        }
+
+        function copyWhatsAppMessage() {
+            const text = document.getElementById('whatsapp-preview-text').textContent;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Mensagem da OS copiada para colar no WhatsApp!');
+            } catch (e) {
+                showToast('Não foi possível copiar automaticamente.');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function changeTicketStatus(ticketId, newStatus) {
+            const ticket = tickets.find(t => t.id === ticketId);
+            if (!ticket) return;
+
+            ticket.status = newStatus;
+            saveAllState();
+            refreshUI();
+            showToast(`${ticketId} marcada como ${newStatus}.`);
+        }
+
+        function populateRepairerDropdown(selectedRepairer = '') {
+            const repSelect = document.getElementById('complete-repairer-select');
+            const repCustom = document.getElementById('complete-repairer-custom');
+
+            let repOptions = registry.repairers.map(name =>
+                `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`
+            ).join('');
+            repOptions += `<option value="__CUSTOM__">+ Outro / Digitar nome avulso...</option>`;
+            repSelect.innerHTML = repOptions;
+
+            if (selectedRepairer) {
+                if (registry.repairers.includes(selectedRepairer)) {
+                    repSelect.value = selectedRepairer;
+                    repCustom.classList.add('hidden');
+                    repCustom.required = false;
+                } else {
+                    repSelect.value = '__CUSTOM__';
+                    repCustom.value = selectedRepairer;
+                    repCustom.classList.remove('hidden');
+                    repCustom.required = true;
+                }
+            } else if (registry.repairers.length > 0) {
+                repSelect.value = registry.repairers[0];
+                repCustom.classList.add('hidden');
+                repCustom.required = false;
+            } else {
+                repSelect.value = '__CUSTOM__';
+                repCustom.value = '';
+                repCustom.classList.remove('hidden');
+                repCustom.required = true;
+            }
+        }
+
+        function handleRepairerSelectChange() {
+            const repSelect = document.getElementById('complete-repairer-select');
+            const repCustom = document.getElementById('complete-repairer-custom');
+
+            if (repSelect.value === '__CUSTOM__') {
+                repCustom.classList.remove('hidden');
+                repCustom.required = true;
+                repCustom.focus();
+            } else {
+                repCustom.classList.add('hidden');
+                repCustom.required = false;
+            }
+        }
+
+        function openCompleteModal(ticketId, isEditingRepair = false) {
+            const ticket = tickets.find(t => t.id === ticketId);
+            if (!ticket) return;
+
+            document.getElementById('complete-ticket-id').value = ticket.id;
+            document.getElementById('complete-modal-title').innerHTML = `
+                <i data-lucide="wrench" class="w-4 h-4 text-emerald-400"></i>
+                <span>${isEditingRepair ? 'Editar Dados do Conserto' : 'Registrar Conserto e Concluir'}</span>
+            `;
+            document.getElementById('complete-submit-btn').textContent = isEditingRepair
+                ? 'Salvar Alterações'
+                : 'Salvar e Concluir';
+
+            document.getElementById('complete-ticket-summary').innerHTML = `
+                <div class="flex items-center justify-between font-bold text-zinc-950">
+                    <span>${escapeHTML(ticket.id)} • ${escapeHTML(ticket.equipment)}</span>
+                    <span class="text-[11px] font-medium text-zinc-500">Solicitado por: ${escapeHTML(ticket.requestedBy || '-')}</span>
+                </div>
+                <p class="text-zinc-600 mt-1">${escapeHTML(ticket.description)}</p>
+            `;
+
+            populateRepairerDropdown(ticket.repairedBy);
+            document.getElementById('complete-date').value = ticket.closeDate || getRelativeDate(0);
+            document.getElementById('complete-notes').value = ticket.notes || '';
+            document.getElementById('complete-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeCompleteModal() {
+            document.getElementById('complete-modal').classList.add('hidden');
+        }
+
+        function confirmCompleteTicket(event) {
+            event.preventDefault();
+            const ticketId = document.getElementById('complete-ticket-id').value;
+            const repSelectVal = document.getElementById('complete-repairer-select').value;
+            const repairedBy = repSelectVal === '__CUSTOM__'
+                ? document.getElementById('complete-repairer-custom').value.trim()
+                : repSelectVal;
+
+            const closeDate = document.getElementById('complete-date').value;
+            const notes = document.getElementById('complete-notes').value.trim();
+
+            if (!repairedBy) return;
+
+            const ticket = tickets.find(t => t.id === ticketId);
+            if (!ticket) return;
+
+            ticket.status = 'Concluída';
+            ticket.repairedBy = repairedBy;
+            ticket.closeDate = closeDate || getRelativeDate(0);
+            ticket.notes = notes;
+
+            saveAllState();
+            closeCompleteModal();
+            refreshUI();
+            switchTab('repairs');
+            showToast(`Conserto de ${ticket.id} registrado por ${repairedBy}!`);
+        }
+
+        function reopenTicket(ticketId) {
+            openConfirmModal(
+                'Reabrir Solicitação',
+                `Deseja mover ${ticketId} de volta para a aba de Solicitações em aberto?`,
+                () => {
+                    const ticket = tickets.find(t => t.id === ticketId);
+                    if (!ticket) return;
+                    ticket.status = 'Pendente';
+                    ticket.closeDate = '';
+                    saveAllState();
+                    refreshUI();
+                    switchTab('requests');
+                    showToast(`${ticketId} reaberta e movida para Solicitações.`);
+                }
+            );
+        }
+
+        function deleteTicket(ticketId) {
+            openConfirmModal(
+                'Excluir Registro',
+                `Tem certeza que deseja excluir permanentemente o chamado ${ticketId}?`,
+                () => {
+                    tickets = tickets.filter(t => t.id !== ticketId);
+                    saveAllState();
+                    refreshUI();
+                    showToast(`Chamado ${ticketId} excluído.`);
+                }
+            );
+        }
+
+        // ==========================================
+        // 7B. MODAL: NÃO REALIZADO / RELATAR PROBLEMA
+        // ==========================================
+        function populateProblemDropdowns(selectedSector = '', selectedReporter = '') {
+            // Dropdown de Setores
+            const secSelect = document.getElementById('problem-sector-select');
+            const secCustom = document.getElementById('problem-sector-custom');
+
+            let secOptions = registry.sectors.map(sec =>
+                `<option value="${escapeHTML(sec)}">${escapeHTML(sec)}</option>`
+            ).join('');
+            secOptions += `<option value="__CUSTOM__">+ Outro / Digitar setor...</option>`;
+            secSelect.innerHTML = secOptions;
+
+            if (selectedSector) {
+                if (registry.sectors.includes(selectedSector)) {
+                    secSelect.value = selectedSector;
+                    secCustom.classList.add('hidden');
+                    secCustom.required = false;
+                } else {
+                    secSelect.value = '__CUSTOM__';
+                    secCustom.value = selectedSector;
+                    secCustom.classList.remove('hidden');
+                    secCustom.required = true;
+                }
+            } else if (registry.sectors.length > 0) {
+                secSelect.value = registry.sectors[0];
+                secCustom.classList.add('hidden');
+                secCustom.required = false;
+            } else {
+                secSelect.value = '__CUSTOM__';
+                secCustom.value = '';
+                secCustom.classList.remove('hidden');
+                secCustom.required = true;
+            }
+
+            // Dropdown de Responsável / Relatado por (junta técnicos e solicitantes cadastrados)
+            const repSelect = document.getElementById('problem-reporter-select');
+            const repCustom = document.getElementById('problem-reporter-custom');
+            const allPeople = [...new Set([...registry.repairers, ...registry.requesters])];
+
+            let repOptions = allPeople.map(name =>
+                `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`
+            ).join('');
+            repOptions += `<option value="__CUSTOM__">+ Outro / Digitar nome avulso...</option>`;
+            repSelect.innerHTML = repOptions;
+
+            if (selectedReporter) {
+                if (allPeople.includes(selectedReporter)) {
+                    repSelect.value = selectedReporter;
+                    repCustom.classList.add('hidden');
+                    repCustom.required = false;
+                } else {
+                    repSelect.value = '__CUSTOM__';
+                    repCustom.value = selectedReporter;
+                    repCustom.classList.remove('hidden');
+                    repCustom.required = true;
+                }
+            } else if (allPeople.length > 0) {
+                repSelect.value = allPeople[0];
+                repCustom.classList.add('hidden');
+                repCustom.required = false;
+            } else {
+                repSelect.value = '__CUSTOM__';
+                repCustom.value = '';
+                repCustom.classList.remove('hidden');
+                repCustom.required = true;
+            }
+        }
+
+        function handleProblemSectorChange() {
+            const secSelect = document.getElementById('problem-sector-select');
+            const secCustom = document.getElementById('problem-sector-custom');
+
+            if (secSelect.value === '__CUSTOM__') {
+                secCustom.classList.remove('hidden');
+                secCustom.required = true;
+                secCustom.focus();
+            } else {
+                secCustom.classList.add('hidden');
+                secCustom.required = false;
+            }
+        }
+
+        function handleProblemReporterChange() {
+            const repSelect = document.getElementById('problem-reporter-select');
+            const repCustom = document.getElementById('problem-reporter-custom');
+
+            if (repSelect.value === '__CUSTOM__') {
+                repCustom.classList.remove('hidden');
+                repCustom.required = true;
+                repCustom.focus();
+            } else {
+                repCustom.classList.add('hidden');
+                repCustom.required = false;
+            }
+        }
+
+        function openProblemModal(ticketId = null, isEditingUncompleted = false) {
+            const modal = document.getElementById('problem-modal');
+            const title = document.getElementById('problem-modal-title');
+            const linkedSummary = document.getElementById('problem-linked-summary');
+            const standaloneFields = document.getElementById('problem-standalone-fields');
+            const eqInput = document.getElementById('problem-equipment');
+
+            if (ticketId) {
+                const ticket = tickets.find(t => t.id === ticketId);
+                if (!ticket) return;
+
+                document.getElementById('problem-ticket-id').value = ticket.id;
+                document.getElementById('problem-mode').value = isEditingUncompleted ? 'edit' : 'from_request';
+
+                title.textContent = isEditingUncompleted
+                    ? `Editar Relato de Problema (${ticket.id})`
+                    : `Registrar Conserto Não Realizado (${ticket.id})`;
+
+                linkedSummary.classList.remove('hidden');
+                linkedSummary.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-1 font-bold text-zinc-950">
+                        <span>${escapeHTML(ticket.equipment)} • ${escapeHTML(ticket.sector || 'Cozinha')}</span>
+                        <span class="font-mono text-[11px] text-zinc-500">Solicitado por: ${escapeHTML(ticket.requestedBy || '-')}</span>
+                    </div>
+                    <p class="text-zinc-600 mt-1">${escapeHTML(ticket.description)}</p>
+                `;
+
+                if (isEditingUncompleted) {
+                    standaloneFields.classList.remove('hidden');
+                    eqInput.required = true;
+                    eqInput.value = ticket.equipment || '';
+                    populateProblemDropdowns(ticket.sector, ticket.problemReportedBy || ticket.requestedBy);
+                    document.getElementById('problem-priority').value = ticket.priority || 'Urgente';
+                } else {
+                    standaloneFields.classList.add('hidden');
+                    eqInput.required = false;
+                    populateProblemDropdowns(ticket.sector, ticket.problemReportedBy);
+                }
+
+                document.getElementById('problem-date').value = ticket.problemDate || getRelativeDate(0);
+                document.getElementById('problem-reason').value = ticket.problemReason || 'Peça em falta / aguardando compra';
+                document.getElementById('problem-details').value = ticket.problemDetails || '';
+            } else {
+                // Problema avulso direto
+                document.getElementById('problem-ticket-id').value = '';
+                document.getElementById('problem-mode').value = 'standalone';
+                title.textContent = 'Relatar Problema Avulso / Impedimento';
+
+                linkedSummary.classList.add('hidden');
+                standaloneFields.classList.remove('hidden');
+                eqInput.required = true;
+                eqInput.value = '';
+
+                populateProblemDropdowns();
+                document.getElementById('problem-priority').value = 'Urgente';
+                document.getElementById('problem-date').value = getRelativeDate(0);
+                document.getElementById('problem-reason').value = 'Peça em falta / aguardando compra';
+                document.getElementById('problem-details').value = '';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeProblemModal() {
+            document.getElementById('problem-modal').classList.add('hidden');
+        }
+
+        function saveProblemReport(event) {
+            event.preventDefault();
+
+            const ticketId = document.getElementById('problem-ticket-id').value;
+            const mode = document.getElementById('problem-mode').value;
+
+            const repSelectVal = document.getElementById('problem-reporter-select').value;
+            const reporter = repSelectVal === '__CUSTOM__'
+                ? document.getElementById('problem-reporter-custom').value.trim()
+                : repSelectVal;
+
+            const problemDate = document.getElementById('problem-date').value;
+            const problemReason = document.getElementById('problem-reason').value;
+            const problemDetails = document.getElementById('problem-details').value.trim();
+
+            if (!reporter || !problemDetails) return;
+
+            if (ticketId) {
+                const ticket = tickets.find(t => t.id === ticketId);
+                if (!ticket) return;
+
+                if (mode === 'edit') {
+                    const equipment = document.getElementById('problem-equipment').value.trim();
+                    const secSelectVal = document.getElementById('problem-sector-select').value;
+                    const sector = secSelectVal === '__CUSTOM__'
+                        ? document.getElementById('problem-sector-custom').value.trim()
+                        : secSelectVal;
+
+                    if (equipment) ticket.equipment = equipment;
+                    if (sector) ticket.sector = sector;
+                    ticket.priority = document.getElementById('problem-priority').value;
+                }
+
+                ticket.status = 'Não Realizado';
+                ticket.problemReportedBy = reporter;
+                ticket.problemDate = problemDate;
+                ticket.problemReason = problemReason;
+                ticket.problemDetails = problemDetails;
+
+                saveAllState();
+                closeProblemModal();
+                refreshUI();
+                switchTab('uncompleted');
+                showToast(mode === 'edit'
+                    ? `Relato de ${ticket.id} atualizado.`
+                    : `${ticket.id} movida para Não Realizados / Problemas.`);
+            } else {
+                const equipment = document.getElementById('problem-equipment').value.trim();
+                const secSelectVal = document.getElementById('problem-sector-select').value;
+                const sector = secSelectVal === '__CUSTOM__'
+                    ? document.getElementById('problem-sector-custom').value.trim()
+                    : secSelectVal;
+
+                if (!equipment || !sector) return;
+
+                const priority = document.getElementById('problem-priority').value;
+
+                const maxNum = tickets.reduce((max, t) => {
+                    const num = parseInt(t.id.replace('OS-', ''), 10);
+                    return !isNaN(num) && num > max ? num : max;
+                }, 100);
+
+                const newTicket = {
+                    id: `OS-${maxNum + 1}`,
+                    equipment,
+                    sector,
+                    requestedBy: reporter,
+                    repairedBy: '',
+                    priority,
+                    status: 'Não Realizado',
+                    openDate: problemDate || getRelativeDate(0),
+                    closeDate: '',
+                    description: problemDetails,
+                    notes: '',
+                    problemReportedBy: reporter,
+                    problemDate: problemDate || getRelativeDate(0),
+                    problemReason,
+                    problemDetails
+                };
+
+                tickets.unshift(newTicket);
+                saveAllState();
+                closeProblemModal();
+                refreshUI();
+                switchTab('uncompleted');
+                showToast(`Problema ${newTicket.id} registrado em Não Realizados!`);
+            }
+        }
+
+        // ==========================================
+        // 8. UTILITÁRIOS (CONFIRMAÇÃO, TOAST, FORMAT)
+        // ==========================================
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            pendingConfirmCallback = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            pendingConfirmCallback = null;
+        }
+
+        document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+            if (typeof pendingConfirmCallback === 'function') {
+                pendingConfirmCallback();
+            }
+            closeConfirmModal();
+        });
+
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3200);
+        }
+
+        function formatDateBR(isoStr) {
+            if (!isoStr) return '-';
+            const [y, m, d] = isoStr.split('-');
+            if (!y || !m || !d) return isoStr;
+            return `${d}/${m}/${y}`;
+        }
+
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // ==========================================
+        // 9. INICIALIZAÇÃO
+        // ==========================================
+        function refreshUI() {
+            populateSectorFilterDropdowns();
+            updateDashboard();
+            renderRequests();
+            renderRepairs();
+            renderUncompleted();
+            renderRegistry();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadLocalCache();
+            checkAuthStatus();
+            refreshUI();
+            lucide.createIcons();
+            initCloudSync();
+        });
+    </script>
+</body>
+</html>
